@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}Contas Bancárias - FinançaFacil{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="fas fa-university"></i> Contas Bancárias</h1>
+            {% if can_create %}
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newAccountModal">
+                    <i class="fas fa-plus"></i> Nova Conta
+                </button>
+            {% endif %}
+        </div>
+        
+        <!-- Account Limits Info -->
+        <div class="alert alert-info mb-4">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <i class="fas fa-info-circle"></i>
+                    {% if account_limit == -1 %}
+                        <strong>Plano Pro:</strong> Você pode criar contas bancárias ilimitadas!
+                    {% else %}
+                        <strong>Seu plano permite até {{ account_limit }} conta(s) bancária(s).</strong>
+                    {% endif %}
+                    <br>
+                    <small class="text-muted">{{ limit_message }}</small>
+                </div>
+                <div class="col-md-4 text-end">
+                    {% if not can_create %}
+                        <a href="{{ url_for('assinatura') }}" class="btn btn-warning btn-sm">
+                            <i class="fas fa-crown"></i> Fazer Upgrade
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Accounts List -->
+        {% if accounts %}
+            <div class="row">
+                {% for account in accounts %}
+                    <div class="col-md-6 col-lg-4 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h5 class="card-title">
+                                    <i class="fas fa-university text-primary"></i>
+                                    {{ account.name }}
+                                </h5>
+                                
+                                <div class="mb-3">
+                                    <small class="text-muted">Saldo Inicial:</small>
+                                    <div class="h6">{{ account.initial_balance|brl }}</div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <small class="text-muted">Movimentações:</small>
+                                    <div class="h6 {% if account.transactions_total >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                        {{ account.transactions_total|brl }}
+                                    </div>
+                                </div>
+                                
+                                <hr>
+                                
+                                <div class="mb-3">
+                                    <small class="text-muted">Saldo Atual:</small>
+                                    {% set current_balance = account.initial_balance + account.transactions_total %}
+                                    <div class="h5 {% if current_balance >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                        {{ current_balance|brl }}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card-footer bg-light">
+                                <div class="btn-group w-100" role="group">
+                                    <a href="{{ url_for('lancamentos') }}?account={{ account.id }}" class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-exchange-alt"></i> Lançamentos
+                                    </a>
+                                    <button class="btn btn-outline-secondary btn-sm" onclick="editAccount({{ account.id }}, '{{ account.name }}', {{ account.initial_balance }})">
+                                        <i class="fas fa-edit"></i> Editar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-university fa-4x text-muted mb-3"></i>
+                <h4 class="text-muted">Nenhuma conta bancária encontrada</h4>
+                <p class="text-muted">Crie sua primeira conta para começar a gerenciar suas finanças.</p>
+                {% if can_create %}
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newAccountModal">
+                        <i class="fas fa-plus"></i> Criar Primeira Conta
+                    </button>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- New Account Modal -->
+<div class="modal fade" id="newAccountModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-plus"></i> Nova Conta Bancária
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Nome da Conta *</label>
+                        <input type="text" class="form-control" id="name" name="name" required
+                               placeholder="Ex: Conta Corrente Banco do Brasil">
+                        <small class="form-text text-muted">
+                            Digite um nome descritivo para identificar sua conta.
+                        </small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="initial_balance" class="form-label">Saldo Inicial</label>
+                        <div class="input-group">
+                            <span class="input-group-text">R$</span>
+                            <input type="text" class="form-control" id="initial_balance" name="initial_balance"
+                                   placeholder="0,00" value="0,00">
+                        </div>
+                        <small class="form-text text-muted">
+                            Saldo atual da conta no momento da criação (opcional).
+                        </small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Criar Conta
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Account Modal -->
+<div class="modal fade" id="editAccountModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-edit"></i> Editar Conta Bancária
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editAccountForm" method="POST" action="/editar-conta">
+                <div class="modal-body">
+                    <input type="hidden" id="edit_account_id" name="account_id">
+                    
+                    <div class="mb-3">
+                        <label for="edit_name" class="form-label">Nome da Conta *</label>
+                        <input type="text" class="form-control" id="edit_name" name="name" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="edit_initial_balance" class="form-label">Saldo Inicial</label>
+                        <div class="input-group">
+                            <span class="input-group-text">R$</span>
+                            <input type="text" class="form-control" id="edit_initial_balance" name="initial_balance">
+                        </div>
+                        <small class="form-text text-muted">
+                            Atenção: Alterar o saldo inicial afetará o saldo atual da conta.
+                        </small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Salvar Alterações
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function editAccount(id, name, initialBalance) {
+    document.getElementById('edit_account_id').value = id;
+    document.getElementById('edit_name').value = name;
+    document.getElementById('edit_initial_balance').value = initialBalance.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+    
+    var editModal = new bootstrap.Modal(document.getElementById('editAccountModal'));
+    editModal.show();
+}
+
+// Format currency inputs
+document.addEventListener('DOMContentLoaded', function() {
+    const currencyInputs = document.querySelectorAll('#initial_balance, #edit_initial_balance');
+    
+    currencyInputs.forEach(input => {
+        input.addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, '');
+            value = (value / 100).toLocaleString('pt-BR', {
+                style: 'currency',
+                currency: 'BRL'
+            }).replace('R$', '').trim();
+            e.target.value = value;
+        });
+    });
+});
+</script>
+{% endblock %}
