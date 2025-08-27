@@ -1,0 +1,1 @@
+# Financeiro-Inteligente-V7.0-com-IA
